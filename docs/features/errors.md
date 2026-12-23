@@ -40,6 +40,7 @@ The server's match in `error_response` is the status table above.
 | `SourceTooLarge` | 413 |
 | `SourceUnreadable` | 500 |
 | `Undecodable` | 422 |
+| `InvalidParams` | 400 |
 | `Upstream` | 502 |
 | `UpstreamTimeout` | 504 |
 | `Internal` | 500 |

@@ -112,15 +112,7 @@ impl Resolved {
             },
             #[cfg(feature = "avif")]
             avif,
-            // With an axis left free there is no shape to cover, so
-            // every mode is the plain fit. Decided here, before
-            // `clamp_to_format` turns a free axis into the format's
-            // ceiling and makes it look bounded.
-            resize_mode: if p.max_width == u32::MAX || p.max_height == u32::MAX {
-                ResizeMode::Inside
-            } else {
-                p.resize_mode
-            },
+            resize_mode: p.resize_mode,
             outside_cap: super::OUTSIDE_MAX_SIDE,
         }
     }

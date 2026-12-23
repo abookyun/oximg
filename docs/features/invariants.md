@@ -13,9 +13,9 @@ change and needs a changelog.
 - The content's aspect ratio is preserved. With no mode and with
   `outside`, the output has the source's aspect ratio. `crop` cuts
   the edges, so its output has the box's aspect ratio.
-- A mode needs both axes. Over HTTP and the CLI a mode with a `0`
-  axis is refused (400, usage error). The library treats it as the
-  plain fit.
+- A mode needs both axes. A request that leaves one free is refused:
+  400 over HTTP, a usage error in the CLI, `ErrorKind::InvalidParams`
+  in the library.
 - Target box applies to the **displayed** frame (after orientation).
 - WebP output is additionally scaled to fit the 16383 px side limit.
 - `tiny.jpg` (40×30) into 100×100 stays 40×30.

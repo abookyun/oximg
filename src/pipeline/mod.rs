@@ -59,9 +59,10 @@ fn back_lut() -> &'static [u8; 65536] {
 /// How the source maps onto the `max_width` x `max_height` box. Every
 /// mode keeps the content's aspect ratio and never enlarges; they
 /// differ in what happens to the part of the source that does not
-/// match the box's shape. Bounded on one axis only, every mode is
-/// [`ResizeMode::Inside`] here; the HTTP route and the CLI refuse
-/// that request instead.
+/// match the box's shape. Only [`ResizeMode::Inside`] works with one
+/// axis left free (`u32::MAX`). The other modes need the box's shape,
+/// so [`process`] and its variants refuse them with
+/// [`ErrorKind::InvalidParams`].
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 #[non_exhaustive]
 pub enum ResizeMode {
@@ -285,6 +286,22 @@ impl Default for Params {
             resize_mode: ResizeMode::Inside,
         }
     }
+}
+
+/// Refuse a mode with a free axis: there is no box shape to cover, and
+/// a silent fit would hide a missing value. Every public entry point
+/// that resizes calls this first, so a remote source is not fetched for
+/// a request that must fail. It has to look at [`Params`]:
+/// `clamp_to_format` later turns a free axis into the format's ceiling,
+/// which looks bounded.
+fn check_params(p: &Params) -> Result<(), Error> {
+    if p.resize_mode != ResizeMode::Inside && (p.max_width == u32::MAX || p.max_height == u32::MAX)
+    {
+        return Err(Error::invalid_params(
+            "crop and outside need both max_width and max_height",
+        ));
+    }
+    Ok(())
 }
 
 /// The largest dimension the format's own container can express.
@@ -1244,6 +1261,7 @@ fn probe_source_inner(bytes: &[u8]) -> Result<SourceProbe> {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn process(bytes: &[u8], p: &Params) -> Result<(Vec<u8>, ImageFormat), Error> {
+    check_params(p)?;
     // The slice is its own `BufRead`: every `fill_buf` hands the
     // decoder all of the remaining source, with no copy. libjpeg's
     // Huffman fast path needs a few KB buffered past the cursor, so
@@ -1333,6 +1351,7 @@ fn process_reader<R: std::io::BufRead>(
 /// entropy decoding is a sequential read anyway, so the page cache
 /// serves it fine.
 pub fn process_path(path: &std::path::Path, p: &Params) -> Result<(Vec<u8>, ImageFormat), Error> {
+    check_params(p)?;
     let inner = || -> Result<(Vec<u8>, ImageFormat)> {
         let file = std::fs::File::open(path).context("open source")?;
         process_reader(std::io::BufReader::new(file), p, 0)
@@ -1611,6 +1630,7 @@ where
 /// stack).
 #[cfg(feature = "server")]
 pub fn process_url(url: &str, p: &Params) -> Result<(Vec<u8>, ImageFormat), Error> {
+    check_params(p)?;
     let bytes = fetch_url(url)?;
     process(&bytes, p)
 }
@@ -1621,6 +1641,7 @@ pub fn process_url(url: &str, p: &Params) -> Result<(Vec<u8>, ImageFormat), Erro
 /// segment-wise. Requires the `server` feature.
 #[cfg(feature = "server")]
 pub fn process_gcs(bucket: &str, key: &str, p: &Params) -> Result<(Vec<u8>, ImageFormat), Error> {
+    check_params(p)?;
     let bytes = fetch_gcs(bucket, key)?;
     process(&bytes, p)
 }
@@ -1650,6 +1671,7 @@ pub fn gcs_startup() -> Result<(), String> {
 /// percent-encoded segment-wise. Requires the `server` feature.
 #[cfg(feature = "server")]
 pub fn process_s3(bucket: &str, key: &str, p: &Params) -> Result<(Vec<u8>, ImageFormat), Error> {
+    check_params(p)?;
     let bytes = fetch_s3(bucket, key)?;
     process(&bytes, p)
 }

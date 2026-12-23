@@ -3638,43 +3638,43 @@ fn crop_target_fits_the_axis_that_covers_the_box() {
     assert_eq!(target_dims(1001, 667, &crop(100, 400)), (600, 400));
     // Never enlarges.
     assert_eq!(target_dims(300, 200, &crop(500, 500)), (300, 200));
-    // One axis free: crop is fit.
-    assert_eq!(target_dims(1001, 667, &crop(300, u32::MAX)), (300, 200));
 }
 
-/// With one axis free, every mode is the plain fit, for every output
-/// format. WebP turns a free axis into its 16383 ceiling, which must
-/// not make the request look like a two-axis box (found by review:
-/// crop gave 1x150 and outside 200x150 for 100x0 as WebP).
+/// A mode with one axis free has no shape to cover: an error for every
+/// output format, never a silent fit. The plain fit keeps its free axis.
 #[test]
-fn one_free_axis_is_fit_in_every_mode_and_format() {
+fn a_mode_with_a_free_axis_is_invalid_params() {
     let src = png_of(&noise_px(200, 150, 3, 5), 200, 150, 3, None);
     for target in [ImageFormat::Png, ImageFormat::Jpeg, ImageFormat::Webp] {
-        for (w, h) in [(100, u32::MAX), (u32::MAX, 60)] {
-            let size = |mode| {
-                let (out, _) = process(
-                    &src,
-                    &Params {
-                        max_width: w,
-                        max_height: h,
-                        output: Some(target),
-                        resize_mode: mode,
-                        ..Params::default()
-                    },
-                )
-                .unwrap();
-                let (_, ow, oh) = probe(&out).unwrap();
-                (ow, oh)
+        for (w, h) in [(100, u32::MAX), (u32::MAX, 60), (u32::MAX, u32::MAX)] {
+            let run = |resize_mode| {
+                let p = Params {
+                    max_width: w,
+                    max_height: h,
+                    output: Some(target),
+                    resize_mode,
+                    ..Params::default()
+                };
+                process(&src, &p).map_err(|e| e.kind())
             };
-            let fit = size(ResizeMode::Inside);
-            assert_eq!(
-                size(ResizeMode::Crop(CropAnchor::CENTER)),
-                fit,
-                "crop {target:?} {w}x{h}"
-            );
-            assert_eq!(size(ResizeMode::Outside), fit, "outside {target:?} {w}x{h}");
+            assert!(run(ResizeMode::Inside).is_ok(), "{target:?} {w}x{h}");
+            for mode in [ResizeMode::Crop(CropAnchor::CENTER), ResizeMode::Outside] {
+                assert_eq!(
+                    run(mode).unwrap_err(),
+                    ErrorKind::InvalidParams,
+                    "{mode:?} {target:?} {w}x{h}"
+                );
+            }
         }
     }
+    // Checked before the file is opened.
+    let p = Params {
+        max_width: 100,
+        resize_mode: ResizeMode::Outside,
+        ..Params::default()
+    };
+    let e = process_path(std::path::Path::new("no-such-file"), &p).unwrap_err();
+    assert_eq!(e.kind(), ErrorKind::InvalidParams);
 }
 
 /// A crop box past WebP's ceiling shrinks as a whole, so the output

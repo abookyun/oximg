@@ -1149,8 +1149,8 @@ async fn serve_resize_inner(
         return Err((StatusCode::BAD_REQUEST, "invalid dimensions".into()));
     }
     // A mode is a shape, and a free axis leaves no shape to cover. The
-    // library treats it as a plain fit; over a URL that is more likely
-    // a missing value, so refuse it.
+    // library refuses it too; checking here names the word in the URL
+    // and answers before a remote source is fetched.
     if let Some(word) = word
         && (w == 0 || h == 0)
     {
@@ -1608,6 +1608,8 @@ fn error_response(e: &pipeline::Error, file: &str) -> (StatusCode, String) {
             )
         }
         ErrorKind::Undecodable => (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()),
+        // The routes refuse these requests before the pipeline runs.
+        ErrorKind::InvalidParams => (StatusCode::BAD_REQUEST, e.to_string()),
         // ErrorKind is #[non_exhaustive] (the binary is a consumer
         // of the library crate like any embedder): treat kinds this
         // binary predates as internal faults — log, generic body.

@@ -571,9 +571,10 @@ call.
 Failures are typed: every entry point returns `pipeline::Error`, whose
 `kind()` (`ErrorKind`: SourceNotFound / SourceTooLarge /
 SourceUnreadable / Upstream / UpstreamTimeout / Undecodable /
-Internal) is the stable classification the server's own status mapping
-is built on — match on it instead of parsing messages, with a wildcard
-arm for kinds added later. `Params` also carries per-call overrides
+InvalidParams / Internal) is the stable classification the server's own
+status mapping is built on — match on it instead of parsing messages,
+with a wildcard arm for kinds added later. `Params` also carries
+per-call overrides
 (`webp_quality`, `png_effort`, `png_quantize`, `auto_rotate`, `icc`,
 `flatten_bg`, `linear_light`, `avif_quality`, …) for the knobs that
 are otherwise process-global environment variables: `None` keeps the

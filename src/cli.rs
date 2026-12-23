@@ -209,8 +209,8 @@ pub fn resize(args: &[String]) -> anyhow::Result<()> {
     };
     let (max_width, max_height) = (dim(max_w, "max_w"), dim(max_h, "max_h"));
     // A mode is a shape, and a free axis leaves no shape to cover. The
-    // library treats it as a plain fit; a request that asks for a mode
-    // and gets a fit is more likely a missing argument, so refuse it.
+    // library refuses it too; here it is a usage error that names the
+    // flags.
     if resize_mode != ResizeMode::Inside && (max_width == u32::MAX || max_height == u32::MAX) {
         usage_error("--crop and --outside need both max_w and max_h");
     }

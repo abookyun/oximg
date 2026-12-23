@@ -62,8 +62,10 @@ HTTP interface without notice.
   (the default, the fit as before), `Crop(CropAnchor)` and `Outside`.
   It is `#[non_exhaustive]`. `CropAnchor::new(x, y)` takes one
   `pipeline::Align` (`Start`, `Center`, `End`) per axis, and
-  `CropAnchor::CENTER` is the middle. With one axis free, the library
-  treats every mode as the fit.
+  `CropAnchor::CENTER` is the middle. `Crop` and `Outside` need both
+  `max_width` and `max_height`. Without one of them, `process` and its
+  variants return the new `ErrorKind::InvalidParams` before they read
+  or fetch the source.
 
 ### Changed
 
